@@ -216,6 +216,8 @@ PyAPI_FUNC(int) _Py_GetLocaleconvNumeric(
     PyObject **decimal_point,
     PyObject **thousands_sep);
 
+PyAPI_FUNC(int) _Py_closerange_fast_async_safe(int first, int last);
+PyAPI_FUNC(void) _Py_closerange_fallback(int first, int last);
 PyAPI_FUNC(void) _Py_closerange(int first, int last);
 
 PyAPI_FUNC(wchar_t*) _Py_GetLocaleEncoding(void);

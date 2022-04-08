@@ -2617,27 +2617,30 @@ _fdwalk_close_func(void *lohi, int fd)
 }
 #endif /* USE_FDWALK */
 
-/* Closes all file descriptors in [first, last], ignoring errors. */
-void
-_Py_closerange(int first, int last)
+int
+_Py_closerange_fast_async_safe(int first, int last)
 {
-    first = Py_MAX(first, 0);
-    _Py_BEGIN_SUPPRESS_IPH
 #ifdef HAVE_CLOSE_RANGE
     if (close_range(first, last, 0) == 0) {
         /* close_range() ignores errors when it closes file descriptors.
          * Possible reasons of an error return are lack of kernel support
          * or denial of the underlying syscall by a seccomp sandbox on Linux.
          * Fallback to other methods in case of any error. */
+        return 0;
     }
-    else
 #endif /* HAVE_CLOSE_RANGE */
+    return -1;
+}
+
+void
+_Py_closerange_fallback(int first, int last)
+{
+    _Py_BEGIN_SUPPRESS_IPH
 #ifdef USE_CLOSEFROM
     if (last >= sysconf(_SC_OPEN_MAX)) {
         /* Any errors encountered while closing file descriptors are ignored */
         closefrom(first);
     }
-    else
 #endif /* USE_CLOSEFROM */
 #ifdef USE_FDWALK
     {
@@ -2656,3 +2659,15 @@ _Py_closerange(int first, int last)
 #endif /* USE_FDWALK */
     _Py_END_SUPPRESS_IPH
 }
+
+/* Closes all file descriptors in [first, last], ignoring errors. */
+void
+_Py_closerange(int first, int last)
+{
+    first = Py_MAX(first, 0);
+    if (_Py_closerange_fast_async_safe(first, last) == 0) {
+        return;
+    }
+    _Py_closerange_fallback(first, last);
+}
+
